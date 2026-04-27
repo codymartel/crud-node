@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema Tiendas - Control Total</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #f4f7f6; }
+        .card { border: none; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.05); }
+        .btn { border-radius: 8px; font-weight: 600; }
+        .table thead { background-color: #212529; color: white; }
+        .nav-pills .nav-link { color: #555; font-weight: 600; }
+        .nav-pills .nav-link.active { background-color: #0d6efd; }
+        #alerta { position: fixed; top: 20px; right: 20px; z-index: 2000; }
+    </style>
+</head>
+<body>
+
+<div id="alerta"></div>
+
+<div class="container mt-4">
+    <div class="text-center mb-4">
+        <h2 class="fw-bold text-dark">🏪 SISTEMA GESTIÓN TIENDAS</h2>
+        <p class="text-muted">Control total de Tiendas, Productos, Pedidos y Quejas</p>
+    </div>
+
+    <ul class="nav nav-pills nav-justified mb-4 card p-2 flex-row" id="pills-tab" role="tablist">
+        <li class="nav-item"><button class="nav-link active" data-bs-toggle="pill" data-bs-target="#tab-clientes" onclick="currentTable='tiendas_clientes'; load();">Clientes</button></li>
+        <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tab-tiendas" onclick="currentTable='tiendas_tiendas'; load();">Tiendas</button></li>
+        <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tab-productos" onclick="currentTable='tiendas_productos'; load();">Productos</button></li>
+        <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tab-pedidos" onclick="currentTable='tiendas_pedidos'; load();">Pedidos</button></li>
+        <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tab-quejas" onclick="currentTable='tiendas_quejas'; load();">Quejas</button></li>
+    </ul>
+
+    <div class="tab-content">
+        <div class="row g-4">
+            <div class="col-lg-4">
+                <div class="card p-4">
+                    <h5 id="form-titulo" class="mb-4 text-primary">Nuevo Registro</h5>
+                    <input type="hidden" id="main_id">
+                    
+                    <div id="campos-dinamicos">
+                        </div>
+
+                    <div class="d-grid gap-2 mt-3">
+                        <button id="btn-principal" class="btn btn-primary" onclick="guardar()">🚀 Guardar Datos</button>
+                        <button id="btn-cancelar" class="btn btn-light d-none" onclick="resetForm()">Cancelar</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-lg-8">
+                <div class="card p-0 overflow-hidden">
+                    <div class="p-3 bg-white border-bottom d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0" id="tabla-titulo">Listado</h5>
+                        <span class="badge bg-info text-dark" id="total-registros">0 registros</span>
+                    </div>
+                    <div class="table-responsive" style="max-height: 500px;">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead id="tabla-cabecera"></thead>
+                            <tbody id="tabla-cuerpo"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+const API_BASE = "http://localhost:3000";
+let currentTable = "tiendas_clientes";
+
+// Definición de campos por tabla
+const config = {
+    tiendas_clientes: {
+        titulo: "Clientes",
+        campos: ["nombre", "numero", "gmail"],
+        labels: ["Nombre Completo", "Teléfono", "Correo Electrónico"],
+        idCol: "id_cliente"
+    },
+    tiendas_tiendas: {
+        titulo: "Tiendas",
+        campos: ["nombre", "direccion"],
+        labels: ["Nombre Tienda", "Dirección Física"],
+        idCol: "id_tienda"
+    },
+    tiendas_productos: {
+        titulo: "Productos",
+        campos: ["nombre", "precio", "id_categoria", "id_tienda"],
+        labels: ["Nombre Producto", "Precio", "ID Categoría", "ID Tienda"],
+        idCol: "id_producto"
+    },
+    tiendas_pedidos: {
+        titulo: "Pedidos",
+        campos: ["id_cliente", "fecha"],
+        labels: ["ID Cliente", "Fecha y Hora (YYYY-MM-DD HH:MM)"],
+        idCol: "id_pedido"
+    },
+    tiendas_quejas: {
+        titulo: "Quejas",
+        campos: ["id_cliente", "descripcion", "fecha"],
+        labels: ["ID Cliente", "Descripción de la Queja", "Fecha"],
+        idCol: "id_queja"
+    }
+};
+
+function notify(text, type) {
+    const alerta = document.getElementById("alerta");
+    alerta.innerHTML = `<div class="alert alert-${type} shadow-lg border-0 alert-dismissible fade show">${text} <button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`;
+    setTimeout(() => alerta.innerHTML = "", 3000);
+}
+
+// Generar inputs del formulario dinámicamente
+function renderInputs() {
+    const container = document.getElementById("campos-dinamicos");
+    const c = config[currentTable];
+    container.innerHTML = "";
+    c.campos.forEach((campo, index) => {
+        container.innerHTML += `
+            <div class="mb-2">
+                <label class="form-label small fw-bold">${c.labels[index]}</label>
+                <input id="input_${campo}" class="form-control" placeholder="${c.labels[index]}">
+            </div>`;
+    });
+    document.getElementById("tabla-titulo").innerText = "Lista de " + c.titulo;
+}
+
+// 🟢 LEER
+async function load() {
+    renderInputs();
+    try {
+        const res = await fetch(`${API_BASE}/${currentTable}`);
+        const data = await res.json();
+        const body = document.getElementById("tabla-cuerpo");
+        const head = document.getElementById("tabla-cabecera");
+        const c = config[currentTable];
+
+        document.getElementById("total-registros").innerText = `${data.length} registros`;
+        
+        // Cabecera
+        head.innerHTML = `<tr><th class="ps-3">Información</th><th class="text-end pe-3">Acciones</th></tr>`;
+        
+        body.innerHTML = data.length === 0 ? `<tr><td colspan="2" class="text-center py-4 text-muted">No hay datos</td></tr>` : "";
+
+        data.forEach(item => {
+            const id = item[c.idCol];
+            // Mostrar los primeros dos campos como info principal
+            const infoPrincipal = c.campos.map(f => `<div><b>${f.toUpperCase()}:</b> ${item[f]}</div>`).join("");
+            
+            body.innerHTML += `
+                <tr>
+                    <td class="ps-3 small">${infoPrincipal}</td>
+                    <td class="text-end pe-3">
+                        <button class="btn btn-sm btn-outline-warning me-1" onclick='prepararUpdate(${JSON.stringify(item)})'>✎</button>
+                        <button class="btn btn-sm btn-outline-danger" onclick="borrar('${id}')">✕</button>
+                    </td>
+                </tr>`;
+        });
+    } catch (e) { notify("Error al conectar", "danger"); }
+}
+
+// 🔵 GUARDAR
+async function guardar() {
+    const id = document.getElementById("main_id").value;
+    const c = config[currentTable];
+    const objeto = {};
+    c.campos.forEach(f => {
+        objeto[f] = document.getElementById(`input_${f}`).value;
+    });
+
+    const metodo = id ? "PUT" : "POST";
+    const url = id ? `${API_BASE}/${currentTable}/${id}` : `${API_BASE}/${currentTable}`;
+
+    try {
+        const res = await fetch(url, {
+            method: metodo,
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify(objeto)
+        });
+
+        if (res.ok) {
+            notify("Operación exitosa", "success");
+            resetForm();
+            load();
+        }
+    } catch (e) { notify("Error al guardar", "danger"); }
+}
+
+// 🟡 PREPARAR ACTUALIZACIÓN
+function prepararUpdate(item) {
+    const c = config[currentTable];
+    document.getElementById("main_id").value = item[c.idCol];
+    
+    c.campos.forEach(f => {
+        document.getElementById(`input_${f}`).value = item[f];
+    });
+
+    document.getElementById("form-titulo").innerText = "Editar Registro";
+    document.getElementById("form-titulo").classList.replace("text-primary", "text-warning");
+    document.getElementById("btn-principal").innerText = "Actualizar Datos";
+    document.getElementById("btn-principal").classList.replace("btn-primary", "btn-warning");
+    document.getElementById("btn-cancelar").classList.remove("d-none");
+}
+
+// 🔴 BORRAR
+async function borrar(id) {
+    if (!confirm("¿Eliminar registro?")) return;
+    try {
+        await fetch(`${API_BASE}/${currentTable}/${id}`, { method: "DELETE" });
+        notify("Eliminado", "info");
+        load();
+    } catch (e) { notify("Error al borrar", "danger"); }
+}
+
+function resetForm() {
+    document.getElementById("main_id").value = "";
+    config[currentTable].campos.forEach(f => {
+        document.getElementById(`input_${f}`).value = "";
+    });
+    document.getElementById("form-titulo").innerText = "Nuevo Registro";
+    document.getElementById("form-titulo").classList.replace("text-warning", "text-primary");
+    document.getElementById("btn-principal").innerText = "🚀 Guardar Datos";
+    document.getElementById("btn-principal").classList.replace("btn-warning", "btn-primary");
+    document.getElementById("btn-cancelar").classList.add("d-none");
+}
+
+window.onload = load;
+</script>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
